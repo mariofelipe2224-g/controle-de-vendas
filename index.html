@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Controle de Vendas</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <aside id="menu">
+    <h1>Controle de Vendas</h1>
+    <nav>
+      <button data-tab="resumo" class="active"><span class="ico" aria-hidden="true">📊</span>Resumo</button>
+      <button data-tab="produtos"><span class="ico" aria-hidden="true">📦</span>Produtos</button>
+      <button data-tab="compras"><span class="ico" aria-hidden="true">🛒</span>Compras</button>
+      <button data-tab="vendas"><span class="ico" aria-hidden="true">💰</span>Vendas</button>
+      <button data-tab="entregas"><span class="ico" aria-hidden="true">🚚</span>Entregas<span id="badge-entregas" class="badge" hidden></span></button>
+    </nav>
+  </aside>
+
+  <main id="app">
+    <!-- RESUMO -->
+    <section id="resumo" class="tab active">
+      <div id="meses" class="meses"></div>
+      <div class="cards" id="cards"></div>
+      <div class="grafico-head">
+        <h2 id="titulo-grafico">Vendas por mês</h2>
+        <div class="seg" role="group" aria-label="Tipo de gráfico">
+          <button class="active" data-modo="mensal">Mensal</button>
+          <button data-modo="acumulado">Acumulado</button>
+        </div>
+      </div>
+      <div class="grafico-wrap">
+        <div id="grafico"></div>
+        <div id="grafico-tip" class="tip" hidden></div>
+      </div>
+      <h2 id="titulo-ranking">Ranking de produtos</h2>
+      <div class="ranking">
+        <div class="rank-card"><h3>Mais vendidos <small>(unidades)</small></h3><ol id="rank-vendidos"></ol></div>
+        <div class="rank-card"><h3>Mais lucrativos <small>(lucro)</small></h3><ol id="rank-lucro"></ol></div>
+        <div class="rank-card"><h3>Parados <small>(com estoque, sem venda há 30+ dias)</small></h3><ol id="rank-parados"></ol></div>
+      </div>
+      <h2>Mês a mês</h2>
+      <div class="table-wrap">
+        <table id="tabela-meses">
+          <thead><tr><th>Mês</th><th>Compras</th><th>Vendas</th><th>Lucro</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <h2 id="titulo-resumo">Estoque e lucro por produto</h2>
+      <div class="table-wrap">
+        <table id="tabela-resumo">
+          <thead><tr>
+            <th>Produto</th><th>Estoque</th><th>Custo médio</th><th>Qtd vendida</th>
+            <th>Receita</th><th>Lucro</th><th>Margem</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="acoes">
+        <button id="exportar-json">Baixar backup (JSON)</button>
+        <label class="btn">Restaurar backup<input type="file" id="importar-json" accept=".json" hidden></label>
+        <button id="exportar-csv">Exportar vendas (CSV)</button>
+      </div>
+    </section>
+
+    <!-- PRODUTOS -->
+    <section id="produtos" class="tab">
+      <h2>Novo produto</h2>
+      <form id="form-produto">
+        <label>Nome<input name="nome" required></label>
+        <label>Código / SKU (opcional)<input name="sku"></label>
+        <label>Preço de venda (R$)<input type="number" name="preco" min="0" step="0.01" placeholder="opcional"></label>
+        <button type="submit">Adicionar</button>
+        <button type="button" class="cancelar" hidden>Cancelar</button>
+      </form>
+      <div class="table-wrap">
+        <table id="tabela-produtos">
+          <thead><tr><th>Nome</th><th>SKU</th><th>Preço de venda</th><th>Custo médio</th><th>Lucro por un.</th><th>Margem</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- COMPRAS -->
+    <section id="compras" class="tab">
+      <h2>Registrar compra</h2>
+      <form id="form-compra">
+        <label>Data<input type="date" name="data" required></label>
+        <label>Produto<select name="produtoId" required></select></label>
+        <label>Quantidade<input type="number" name="qtd" min="1" step="1" required></label>
+        <label>Custo unitário (R$)<input type="number" name="valor" min="0" step="0.01" required></label>
+        <label>Multiplicador do preço<input type="number" name="mult" min="0.01" step="0.01" required></label>
+        <label>Fornecedor<input name="parte"></label>
+        <label>Observação<input name="obs"></label>
+        <div class="sugestao">
+          <div id="sugestao-compra"></div>
+          <label class="check"><input type="checkbox" name="aplicarPreco" checked> Usar como preço de venda do produto</label>
+        </div>
+        <button type="submit">Salvar compra</button>
+        <button type="button" class="cancelar" hidden>Cancelar</button>
+      </form>
+      <div class="table-wrap">
+        <table id="tabela-compras">
+          <thead><tr><th>Data</th><th>Produto</th><th>Qtd</th><th>Custo un.</th><th>Total</th><th>Preço sugerido</th><th>Fornecedor</th><th>Obs</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VENDAS -->
+    <section id="vendas" class="tab">
+      <h2>Registrar venda</h2>
+      <form id="form-venda">
+        <label>Data<input type="date" name="data" required></label>
+        <label>Produto<select name="produtoId" required></select></label>
+        <label>Quantidade<input type="number" name="qtd" min="1" step="1" required></label>
+        <label>Preço unitário (R$)<input type="number" name="valor" min="0" step="0.01" required></label>
+        <label>Cliente<input name="parte"></label>
+        <label>Observação<input name="obs"></label>
+        <button type="submit">Salvar venda</button>
+        <button type="button" class="cancelar" hidden>Cancelar</button>
+      </form>
+      <div class="table-wrap">
+        <table id="tabela-vendas">
+          <thead><tr><th>Data</th><th>Produto</th><th>Qtd</th><th>Preço un.</th><th>Total</th><th>Cliente</th><th>Obs</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ENTREGAS / RETIRADAS -->
+    <section id="entregas" class="tab">
+      <h2>Agendar entrega ou retirada</h2>
+      <form id="form-entrega">
+        <label>Tipo<select name="tipo">
+          <option value="entrega">🚚 Entrega (eu levo)</option>
+          <option value="retirada">🏬 Retirada (cliente busca)</option>
+        </select></label>
+        <label>Data<input type="date" name="data" required></label>
+        <label>Horário (opcional)<input type="time" name="hora"></label>
+        <label>Cliente<input name="parte" required></label>
+        <label>Telefone (opcional)<input name="contato" inputmode="tel"></label>
+        <label>Produto<select name="produtoId" required></select></label>
+        <label>Quantidade<input type="number" name="qtd" min="1" step="1" value="1" required></label>
+        <label>Preço unitário (R$)<input type="number" name="valor" min="0" step="0.01" required></label>
+        <label class="campo-local">Endereço de entrega<input name="local"></label>
+        <label>Observação<input name="obs"></label>
+        <div id="info-entrega" class="info-entrega"></div>
+        <button type="submit">Agendar</button>
+        <button type="button" class="cancelar" hidden>Cancelar</button>
+      </form>
+      <div id="lista-entregas"></div>
+    </section>
+  </main>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
