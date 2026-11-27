@@ -89,7 +89,7 @@ function resumoProdutos() {
     const receita = vendas.reduce((s, v) => s + v.qtd * v.valor, 0);
     const custoMedio = qtdComprada ? custoTotal / qtdComprada : 0;
     // estoque e custo médio são sempre acumulados; vendas/receita/lucro seguem o mês escolhido
-    return { p, estoque: qtdComprada - qtdTotalVendida, custoMedio, qtdVendida, receita, lucro: receita - qtdVendida * custoMedio };
+    return { p, comprado: qtdComprada, vendidoTotal: qtdTotalVendida, estoque: qtdComprada - qtdTotalVendida, custoMedio, qtdVendida, receita, lucro: receita - qtdVendida * custoMedio };
   });
 }
 const pct = (n) => `${(n * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
@@ -215,7 +215,7 @@ function renderGrafico() {
       tip.hidden = false;
     });
     el.addEventListener('mouseleave', () => { tip.hidden = true; });
-    el.addEventListener('click', () => { mesSel = mesSel === p.ym ? '' : p.ym; render(); });
+    el.addEventListener('click', () => selecionarMes(mesSel === p.ym ? '' : p.ym));
   });
 }
 
@@ -240,12 +240,24 @@ function render() {
   const lucro = linhas.reduce((s, l) => s + l.lucro, 0);
   const valorEstoque = linhas.reduce((s, l) => s + Math.max(l.estoque, 0) * l.custoMedio, 0);
 
+  // itens em estoque: sempre a posição de hoje (não depende do mês escolhido)
+  const itensEstoque = linhas.reduce((s, l) => s + Math.max(l.estoque, 0), 0);
+  const comEstoque = linhas.filter((l) => l.estoque > 0).length;
+  const reservadoTotal = (db.entregas || []).reduce((s, x) => s + x.qtd, 0);
+  // produtos esgotados não entram na contagem deste cartão (aparecem como "Esgotado" na aba Produtos)
+  const subEstoque = [`${comEstoque} produto(s) com estoque`,
+    reservadoTotal ? `${reservadoTotal} reservado(s) p/ entregas` : ''].filter(Boolean).join(' · ');
+
+  const ajuda = ajudaCards(linhas, { itensEstoque, totalCompras, receita, lucro, valorEstoque });
   $('#cards').innerHTML = [
+    ['Itens em estoque', `${itensEstoque} un.`, subEstoque],
     [`Compras ${mesSel ? 'do mês' : '(total)'}`, brl(totalCompras)],
     [`Receita ${mesSel ? 'do mês' : '(total)'}`, brl(receita)],
     [`Lucro estimado ${mesSel ? 'do mês' : ''}`, `<span class="${lucro >= 0 ? 'pos' : 'neg'}">${brl(lucro)}</span>`],
     ['Valor em estoque (custo)', brl(valorEstoque)],
-  ].map(([t, v]) => `<div class="card"><small>${t}</small><strong>${v}</strong></div>`).join('');
+  ].map(([t, v, sub], i) => `<div class="card"><small>${t}</small><strong>${v}</strong>${sub ? `<span class="card-sub">${sub}</span>` : ''}
+    <button class="ajuda-btn" type="button" aria-label="O que é ${t}?" title="O que é isto?">?</button>
+    <div class="ajuda-pop" role="dialog">${ajuda[i]}</div></div>`).join('');
 
   renderGrafico();
 
@@ -260,28 +272,46 @@ function render() {
 
   // mês a mês
   const custoMedioDe = Object.fromEntries(linhas.map((l) => [l.p.id, l.custoMedio]));
+
+  // mês escolhido: as vendas dele aparecem primeiro, logo abaixo dos botões de mês
+  $('#vendas-mes').hidden = !mesSel;
+  if (mesSel) {
+    const vs = db.vendas.filter((v) => v.data.startsWith(mesSel)).sort((a, b) => b.data.localeCompare(a.data));
+    const tot = vs.reduce((s, v) => s + v.qtd * v.valor, 0);
+    const luc = tot - vs.reduce((s, v) => s + v.qtd * (custoMedioDe[v.produtoId] || 0), 0);
+    $('#titulo-vendas-mes').textContent = `Vendas de ${nomeMes(mesSel)}`;
+    $('#totais-vendas-mes').innerHTML = `<b>${vs.length}</b> venda(s) · <b>${vs.reduce((s, v) => s + v.qtd, 0)}</b> un. · total <b>${brl(tot)}</b> · lucro <b class="${luc >= 0 ? 'pos' : 'neg'}">${brl(luc)}</b>`;
+    $('#tabela-vendas-mes tbody').innerHTML = vs.length ? vs.map((v) => {
+      const l = v.qtd * (v.valor - (custoMedioDe[v.produtoId] || 0));
+      return `<tr><td>${dataBR(v.data)}</td><td>${esc(nomeProduto(v.produtoId))}</td><td>${v.qtd}</td>
+        <td>${brl(v.valor)}</td><td><b>${brl(v.qtd * v.valor)}</b></td><td class="${l >= 0 ? 'pos' : 'neg'}">${brl(l)}</td>
+        <td>${esc(v.parte)}</td><td>${esc(v.obs)}</td></tr>`;
+    }).join('') : '<tr><td class="empty" colspan="8">Nenhuma venda neste mês (só compras).</td></tr>';
+  }
   $('#tabela-meses tbody').innerHTML = meses.length ? meses.map((m) => {
     const c = db.compras.filter((x) => x.data.startsWith(m)).reduce((s, x) => s + x.qtd * x.valor, 0);
     const vs = db.vendas.filter((x) => x.data.startsWith(m));
     const r = vs.reduce((s, x) => s + x.qtd * x.valor, 0);
     const l = r - vs.reduce((s, x) => s + x.qtd * (custoMedioDe[x.produtoId] || 0), 0);
-    return `<tr class="${m === mesSel ? 'sel' : ''}"><td><b>${nomeMes(m)}</b></td><td>${brl(c)}</td><td>${brl(r)}</td>
+    return `<tr class="${m === mesSel ? 'sel' : ''}" data-mes="${m}" title="Ver as vendas de ${nomeMes(m)}"><td><b>${nomeMes(m)}</b></td><td>${brl(c)}</td><td>${brl(r)}</td>
       <td class="${l >= 0 ? 'pos' : 'neg'}">${brl(l)}</td></tr>`;
   }).join('') : '<tr><td class="empty" colspan="4">Lance compras e vendas para ver os meses.</td></tr>';
 
   const custoDe = Object.fromEntries(linhas.map((l) => [l.p.id, l.custoMedio]));
+  const estoqueMap = Object.fromEntries(linhas.map((l) => [l.p.id, l.estoque]));
   $('#tabela-produtos tbody').innerHTML = db.produtos.length ? db.produtos.map((p) => {
     const custo = custoDe[p.id] || 0, temPreco = p.preco != null, ganho = temPreco ? p.preco - custo : 0;
     const cls = temPreco && custo ? (ganho >= 0 ? 'pos' : 'neg') : '';
     return `<tr class="${editando.produtos === p.id ? 'editando' : ''}">
     <td>${esc(p.nome)}</td><td>${esc(p.sku)}</td>
+    <td>${celulaEstoque(p.id, estoqueMap[p.id] || 0)}</td>
     <td>${temPreco ? brl(p.preco) : '<span class="muted">—</span>'}</td>
     <td>${custo ? brl(custo) : '<span class="muted">sem compras</span>'}</td>
     <td class="${cls}">${temPreco && custo ? brl(ganho) : '—'}</td>
     <td class="${cls}">${temPreco && custo && p.preco ? pct(ganho / p.preco) : '—'}</td>
     <td><button class="edit" data-edit="produtos:${p.id}">Editar</button><button class="del" data-del="produtos:${p.id}">Excluir</button></td></tr>`;
   }).join('')
-    : '<tr><td class="empty" colspan="7">Nenhum produto.</td></tr>';
+    : '<tr><td class="empty" colspan="8">Nenhum produto.</td></tr>';
 
   const opcoes = db.produtos.map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
   document.querySelectorAll('select[name=produtoId]').forEach((s) => {
@@ -308,12 +338,102 @@ function render() {
   tabelaMov('compras', '#tabela-compras');
   tabelaMov('vendas', '#tabela-vendas');
   renderEntregas();
+  if (forms.vendas) atualizarInfoVenda();
 }
 
+// ---------- explicação dos cartões (botão "?") ----------
+function ajudaCards(linhas, t) {
+  const periodo = mesSel ? `em ${nomeMes(mesSel)}` : 'desde o início (todos os meses)';
+  const linha = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
+  const total = (a, b) => `<div class="tot"><span>${a}</span><span>${b}</span></div>`;
+  // mostra no máximo 6 produtos na conta; o resto vira "outros"
+  const lista = (itens, fmt, resto) => {
+    const vis = itens.slice(0, 6).map(fmt).join('');
+    return vis + (itens.length > 6 ? linha(`+ ${itens.length - 6} outro(s) produto(s)`, resto(itens.slice(6))) : '');
+  };
+
+  const comEst = linhas.filter((l) => l.estoque > 0).sort((a, b) => b.estoque - a.estoque);
+  const compras = db.compras.filter(doMes), vendas = db.vendas.filter(doMes);
+  const vendidos = linhas.filter((l) => l.qtdVendida > 0).sort((a, b) => b.lucro - a.lucro);
+  const custoVendido = t.receita - t.lucro;
+  const valorVenda = comEst.filter((l) => l.p.preco != null).reduce((s, l) => s + l.estoque * l.p.preco, 0);
+  const semPreco = comEst.filter((l) => l.p.preco == null).length;
+
+  return [
+    `<h4>Itens em estoque</h4>
+     <p>Quantas unidades você tem guardadas <b>agora</b>, somando todos os produtos. Não muda com o mês escolhido.</p>
+     <div class="calc">${comEst.length ? lista(comEst, (l) => linha(esc(l.p.nome), `${l.comprado} comprado(s) − ${l.vendidoTotal} vendido(s) = <b>${l.estoque}</b>`),
+       (r) => `${r.reduce((s, l) => s + l.estoque, 0)}`) : linha('Nenhum produto com estoque', '')}
+       ${total('Total', `${t.itensEstoque} un.`)}</div>
+     <p class="nota">Conta: para cada produto, unidades compradas − unidades vendidas. Produtos esgotados não entram.</p>`,
+
+    `<h4>Compras</h4>
+     <p>Quanto você <b>gastou comprando mercadoria</b> ${periodo}.</p>
+     <div class="calc">${linha('Compras lançadas', compras.length)}${linha('Unidades compradas', compras.reduce((s, c) => s + c.qtd, 0))}
+       ${total('Total pago', brl(t.totalCompras))}</div>
+     <p class="nota">Conta: soma de (quantidade × custo unitário) de cada compra da aba Compras.</p>`,
+
+    `<h4>Receita</h4>
+     <p>Quanto <b>entrou com as vendas</b> ${periodo}: o valor cobrado dos clientes, antes de tirar o custo.</p>
+     <div class="calc">${linha('Vendas lançadas', vendas.length)}${linha('Unidades vendidas', vendas.reduce((s, v) => s + v.qtd, 0))}
+       ${total('Total recebido', brl(t.receita))}</div>
+     <p class="nota">Conta: soma de (quantidade × preço unitário) de cada venda da aba Vendas.</p>`,
+
+    `<h4>Lucro estimado</h4>
+     <p>Quanto <b>sobrou das vendas</b> ${periodo} depois de descontar quanto você pagou pelos itens vendidos.</p>
+     <div class="calc">${linha('Receita', brl(t.receita))}${linha('− Custo dos itens vendidos', brl(custoVendido))}
+       ${total('= Lucro', brl(t.lucro))}</div>
+     ${vendidos.length ? `<div class="calc">${lista(vendidos, (l) => linha(esc(l.p.nome), `${brl(l.receita)} − ${l.qtdVendida} × ${brl(l.custoMedio)} = <b>${brl(l.lucro)}</b>`),
+       (r) => brl(r.reduce((s, l) => s + l.lucro, 0)))}</div>` : ''}
+     <p class="nota">Custo dos itens vendidos = unidades vendidas × custo médio de compra de cada produto.
+       Não é "Receita − Compras": o que você comprou e ainda não vendeu continua no estoque (veja "Valor em estoque").
+       Também não desconta outras despesas, como frete ou taxa de cartão.</p>`,
+
+    `<h4>Valor em estoque (custo)</h4>
+     <p>Quanto <b>dinheiro está parado em mercadoria</b>: o que você pagou pelos itens que ainda tem. Não muda com o mês escolhido.</p>
+     <div class="calc">${comEst.length ? lista(comEst, (l) => linha(esc(l.p.nome), `${l.estoque} × ${brl(l.custoMedio)} = <b>${brl(l.estoque * l.custoMedio)}</b>`),
+       (r) => brl(r.reduce((s, l) => s + l.estoque * l.custoMedio, 0))) : linha('Nenhum produto com estoque', '')}
+       ${total('Total', brl(t.valorEstoque))}</div>
+     ${valorVenda ? `<p>Se vender tudo pelo preço cadastrado, você recebe cerca de <b>${brl(valorVenda)}</b>${semPreco ? ` (fora ${semPreco} produto(s) sem preço de venda)` : ''}.</p>` : ''}
+     <p class="nota">Conta: para cada produto, unidades em estoque × custo médio. Custo médio = total pago nas compras do produto ÷ unidades compradas.</p>`,
+  ];
+}
+
+// abre/fecha a explicação; clicar fora ou apertar Esc fecha
 document.addEventListener('click', (e) => {
-  if (e.target.dataset.mes === undefined) return;
-  mesSel = e.target.dataset.mes; render();
+  const btn = e.target.closest('.ajuda-btn');
+  if (btn) {
+    const card = btn.closest('.card'), abrir = !card.classList.contains('aberto');
+    document.querySelectorAll('.card.aberto').forEach((c) => c.classList.remove('aberto'));
+    if (abrir) card.classList.add('aberto');
+    return;
+  }
+  if (!e.target.closest('.ajuda-pop')) document.querySelectorAll('.card.aberto').forEach((c) => c.classList.remove('aberto'));
 });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') document.querySelectorAll('.card.aberto').forEach((c) => c.classList.remove('aberto'));
+});
+
+// célula "Estoque" da aba Produtos: quantidade + reservado/livre quando há entregas agendadas
+function celulaEstoque(produtoId, est) {
+  const res = (db.entregas || []).filter((x) => x.produtoId === produtoId).reduce((s, x) => s + x.qtd, 0);
+  const principal = est <= 0 ? `<span class="est-zero">${est < 0 ? est + ' un.' : 'Esgotado'}</span>` : `<span class="est">${est} un.</span>`;
+  return principal + (res ? `<span class="est-sub">${res} reservado(s) · ${est - res} livre(s)</span>` : '');
+}
+
+// clique num mês (botões do topo ou linha da tabela "Mês a mês"): mostra as vendas do mês primeiro
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-mes]');
+  if (!el) return;
+  selecionarMes(el.dataset.mes);
+});
+function selecionarMes(m) {
+  mesSel = m; render();
+  if (!mesSel) return;
+  // as vendas do mês ficam logo abaixo do gráfico; rola até elas se estiverem fora da tela
+  const topo = $('#vendas-mes').getBoundingClientRect().top;
+  if (topo < 0 || topo > window.innerHeight * 0.7) window.scrollTo({ top: topo + window.scrollY - 12, behavior: 'smooth' });
+}
 
 // ---------- eventos ----------
 document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
@@ -488,8 +608,23 @@ function sugerirPreco(tabela = 'vendas') {
   const p = db.produtos.find((x) => x.id === form.produtoId.value);
   if (p && p.preco != null) form.valor.value = p.preco;
 }
-forms.vendas.produtoId.addEventListener('change', () => { if (!editando.vendas) { forms.vendas.valor.value = ''; sugerirPreco(); } });
-document.querySelector('nav [data-tab=vendas]').addEventListener('click', () => { if (!forms.vendas.valor.value) sugerirPreco(); });
+forms.vendas.produtoId.addEventListener('change', () => { if (!editando.vendas) { forms.vendas.valor.value = ''; sugerirPreco(); } atualizarInfoVenda(); });
+document.querySelector('nav [data-tab=vendas]').addEventListener('click', () => { if (!forms.vendas.valor.value) sugerirPreco(); atualizarInfoVenda(); });
+forms.vendas.qtd.addEventListener('input', () => atualizarInfoVenda());
+
+// mostra quanto tem em estoque do produto escolhido na venda
+function atualizarInfoVenda() {
+  const form = forms.vendas, pid = form.produtoId.value;
+  if (!pid) { $('#info-venda').textContent = ''; return; }
+  // na edição, a quantidade desta venda ainda está descontada; soma de volta para mostrar o disponível real
+  const antiga = editando.vendas && db.vendas.find((v) => v.id === editando.vendas);
+  const est = estoqueDe(pid) + (antiga && antiga.produtoId === pid ? antiga.qtd : 0);
+  const res = (db.entregas || []).filter((x) => x.produtoId === pid).reduce((s, x) => s + x.qtd, 0);
+  const qtd = parseInt(form.qtd.value, 10) || 0;
+  $('#info-venda').innerHTML = `Em estoque: <b>${est} un.</b>`
+    + (res ? ` · ${res} reservado(s) para entregas · livre: <b>${est - res} un.</b>` : '')
+    + (qtd > est ? ' <span class="alerta">— estoque insuficiente para esta venda</span>' : '');
+}
 
 document.addEventListener('click', async (e) => {
   const d = e.target.dataset.del;

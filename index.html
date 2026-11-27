@@ -35,6 +35,16 @@
         <div id="grafico"></div>
         <div id="grafico-tip" class="tip" hidden></div>
       </div>
+      <div id="vendas-mes" hidden>
+        <h2 id="titulo-vendas-mes"></h2>
+        <div id="totais-vendas-mes" class="totais-mes"></div>
+        <div class="table-wrap">
+          <table id="tabela-vendas-mes">
+            <thead><tr><th>Data</th><th>Produto</th><th>Qtd</th><th>Preço un.</th><th>Total</th><th>Lucro</th><th>Cliente</th><th>Obs</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
       <h2 id="titulo-ranking">Ranking de produtos</h2>
       <div class="ranking">
         <div class="rank-card"><h3>Mais vendidos <small>(unidades)</small></h3><ol id="rank-vendidos"></ol></div>
@@ -77,7 +87,7 @@
       </form>
       <div class="table-wrap">
         <table id="tabela-produtos">
-          <thead><tr><th>Nome</th><th>SKU</th><th>Preço de venda</th><th>Custo médio</th><th>Lucro por un.</th><th>Margem</th><th></th></tr></thead>
+          <thead><tr><th>Nome</th><th>SKU</th><th>Estoque</th><th>Preço de venda</th><th>Custo médio</th><th>Lucro por un.</th><th>Margem</th><th></th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -119,6 +129,7 @@
         <label>Preço unitário (R$)<input type="number" name="valor" min="0" step="0.01" required></label>
         <label>Cliente<input name="parte"></label>
         <label>Observação<input name="obs"></label>
+        <div id="info-venda" class="info-entrega"></div>
         <button type="submit">Salvar venda</button>
         <button type="button" class="cancelar" hidden>Cancelar</button>
       </form>
