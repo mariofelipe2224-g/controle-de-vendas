@@ -20,12 +20,18 @@ async function carregar() {
     const d = JSON.parse(localStorage.getItem(LOCAL_KEY));
     if (d && d.produtos && d.compras && d.vendas) db = d;
   } catch { /* começa vazio */ }
+  normalizar();
+  render();
+  prepararCompra(); // depois do render, para a lista de produtos já estar preenchida
+}
+
+// completa campos que podem faltar em dados antigos ou vindos de um backup
+function normalizar() {
+  delete db.exportadoEm;
   db.config = { multiplicador: MULT_PADRAO, ...db.config };
   db.entregas = db.entregas || [];
   // compras antigas (de antes da sugestão de preço) ficam com o multiplicador padrão gravado
   db.compras.forEach((c) => { if (c.mult == null) c.mult = db.config.multiplicador; });
-  render();
-  prepararCompra(); // depois do render, para a lista de produtos já estar preenchida
 }
 
 async function inserir(tabela, linha) {
@@ -772,13 +778,22 @@ function baixar(nome, conteudo, tipo) {
   a.download = nome; a.click(); URL.revokeObjectURL(a.href);
 }
 $('#exportar-json').addEventListener('click', () =>
-  baixar(`backup-vendas-${hoje()}.json`, JSON.stringify(db, null, 2), 'application/json'));
+  baixar('backup-vendas.json', JSON.stringify({ ...db, exportadoEm: new Date().toISOString() }, null, 2), 'application/json'));
 $('#importar-json').addEventListener('change', async (e) => {
   try {
     const d = JSON.parse(await e.target.files[0].text());
     if (!d.produtos || !d.compras || !d.vendas) throw new Error();
-    if (!confirm('Os dados do arquivo serão ADICIONADOS aos atuais (nada é apagado). Continuar?')) return;
-    await importarDados(d);
+    const quando = d.exportadoEm ? ` (salvo em ${new Date(d.exportadoEm).toLocaleString('pt-BR')})` : '';
+    const vazio = !db.produtos.length && !db.compras.length && !db.vendas.length;
+    if (vazio || confirm(`SUBSTITUIR todos os dados deste computador pelos do backup${quando}?\n\n`
+      + 'Use esta opção para trazer os dados de outro computador.\n'
+      + 'OK = substituir · Cancelar = ver outras opções')) {
+      if (!vazio && !confirm('Tem certeza? Os dados atuais deste computador serão apagados e trocados pelos do backup.')) return;
+      db = d; normalizar(); salvar(); mesSel = ''; render(); prepararCompra();
+      toast(`Backup restaurado${quando}.`);
+    } else if (confirm('Então ADICIONAR os dados do backup aos atuais (nada é apagado)?')) {
+      await importarDados(d);
+    }
   } catch (err) { if (!err.message || err.message === '') alert('Arquivo de backup inválido.'); }
   e.target.value = '';
 });

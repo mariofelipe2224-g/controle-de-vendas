@@ -20,8 +20,20 @@ Todos os lançamentos e produtos podem ser editados e excluídos.
 ## Onde ficam os dados
 
 Os dados ficam salvos **no navegador** (localStorage) do computador onde o site foi aberto.
-Use **Baixar backup (JSON)** na aba Resumo com frequência. Para levar os dados para outro
-computador ou navegador, use **Restaurar backup**.
+Use **Baixar backup (JSON)** na aba Resumo com frequência.
+
+### Usar os dados em outro computador (backup no GitHub)
+
+O último backup fica neste repositório em [`dados/backup-vendas.json`](dados/backup-vendas.json).
+
+1. **No computador onde você lançou:** aba Resumo → **Baixar backup (JSON)**. Depois coloque o
+   arquivo `backup-vendas.json` na pasta `dados/` do projeto e envie para o GitHub.
+2. **No outro computador:** baixe a versão mais nova do repositório (`git pull`, ou Code → Download ZIP),
+   abra o `index.html`, vá na aba Resumo → **Restaurar backup** e escolha `dados/backup-vendas.json`.
+   Clique em **OK** para *substituir* os dados daquele computador pelos do backup.
+
+Lance sempre em um computador por vez. Se você lançar nos dois sem trocar o backup, o que foi
+lançado no computador que receber o backup se perde.
 
 O lucro é calculado como receita menos (quantidade vendida × custo médio de compra).
 
