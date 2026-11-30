@@ -11,9 +11,12 @@ const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
 const hoje = () => isoLocal(new Date());
 const amanha = () => { const d = new Date(); d.setDate(d.getDate() + 1); return isoLocal(d); };
 
-// ---------- Supabase ----------
+// ---------- dados (navegador + nuvem, ver nuvem.js) ----------
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
-const salvar = () => localStorage.setItem(LOCAL_KEY, JSON.stringify(db));
+const salvar = () => {
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(db));
+  if (window.nuvem) window.nuvem.agendar();
+};
 
 async function carregar() {
   try {
@@ -23,6 +26,7 @@ async function carregar() {
   normalizar();
   render();
   prepararCompra(); // depois do render, para a lista de produtos já estar preenchida
+  if (window.nuvem) window.nuvem.iniciar(); // login e dados da nuvem
 }
 
 // completa campos que podem faltar em dados antigos ou vindos de um backup

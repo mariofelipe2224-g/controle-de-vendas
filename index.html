@@ -17,6 +17,11 @@
       <button data-tab="vendas"><span class="ico" aria-hidden="true">💰</span>Vendas</button>
       <button data-tab="entregas"><span class="ico" aria-hidden="true">🚚</span>Entregas<span id="badge-entregas" class="badge" hidden></span></button>
     </nav>
+    <div id="nuvem" class="nuvem" hidden>
+      <span id="nuvem-status"></span>
+      <small id="nuvem-email"></small>
+      <button type="button" id="sair" class="cancelar">Sair</button>
+    </div>
   </aside>
 
   <main id="app">
@@ -167,6 +172,21 @@
   </main>
   <div id="toast" class="toast" hidden></div>
 
+  <div id="login" class="login" hidden>
+    <form id="form-login" class="login-box">
+      <h2>Controle de Vendas</h2>
+      <p>Entre para ver seus dados salvos na nuvem, em qualquer computador.</p>
+      <label>E-mail<input name="email" type="email" required autocomplete="username"></label>
+      <label>Senha<input name="senha" type="password" required minlength="6" autocomplete="current-password"></label>
+      <div id="login-msg" class="login-msg" role="status"></div>
+      <button type="submit">Entrar</button>
+      <button type="button" id="criar-conta" class="cancelar">Criar conta</button>
+    </form>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
+  <script src="nuvem.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

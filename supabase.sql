@@ -1,45 +1,25 @@
--- Rode este script uma vez no Supabase: SQL Editor > New query > Run
+-- Rode este script uma vez no Supabase: SQL Editor > New query > cole tudo > Run
+-- Guarda todos os dados do Controle de Vendas (produtos, compras, vendas, entregas)
+-- em uma linha por usuário. Cada usuário só enxerga e altera os próprios dados.
 
-create table if not exists produtos (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  nome text not null,
-  sku text not null default '',
-  created_at timestamptz not null default now()
+create table if not exists controle_dados (
+  user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  dados jsonb not null default '{}'::jsonb,
+  versao bigint not null default 1,          -- aumenta a cada gravação (evita um computador apagar o que o outro salvou)
+  atualizado_em timestamptz not null default now()
 );
 
-create table if not exists compras (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  produto_id uuid not null references produtos(id) on delete cascade,
-  data date not null,
-  qtd integer not null check (qtd > 0),
-  valor numeric(12,2) not null check (valor >= 0),
-  parte text not null default '',
-  obs text not null default '',
-  created_at timestamptz not null default now()
-);
+alter table controle_dados enable row level security;
 
-create table if not exists vendas (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  produto_id uuid not null references produtos(id) on delete cascade,
-  data date not null,
-  qtd integer not null check (qtd > 0),
-  valor numeric(12,2) not null check (valor >= 0),
-  parte text not null default '',
-  obs text not null default '',
-  created_at timestamptz not null default now()
-);
+drop policy if exists "dono lê" on controle_dados;
+drop policy if exists "dono cria" on controle_dados;
+drop policy if exists "dono altera" on controle_dados;
 
--- Cada usuário só enxerga e altera os próprios dados
-alter table produtos enable row level security;
-alter table compras  enable row level security;
-alter table vendas   enable row level security;
+create policy "dono lê" on controle_dados for select
+  using (user_id = auth.uid());
+create policy "dono cria" on controle_dados for insert
+  with check (user_id = auth.uid());
+create policy "dono altera" on controle_dados for update
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
 
-create policy "produtos do dono" on produtos for all
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
-create policy "compras do dono" on compras for all
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
-create policy "vendas do dono" on vendas for all
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update on controle_dados to authenticated;

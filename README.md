@@ -19,26 +19,41 @@ Todos os lançamentos e produtos podem ser editados e excluídos.
 
 ## Onde ficam os dados
 
-Os dados ficam salvos **no navegador** (localStorage) do computador onde o site foi aberto.
-Use **Baixar backup (JSON)** na aba Resumo com frequência.
+### Na nuvem (Supabase), recomendado
 
-### Usar os dados em outro computador (backup no GitHub)
+Com o `config.js` preenchido, o site pede login (e-mail e senha) e salva tudo automaticamente
+no Supabase. Qualquer computador que abrir o site e entrar com a mesma conta vê os mesmos dados.
 
-O último backup fica neste repositório em [`dados/backup-vendas.json`](dados/backup-vendas.json).
+- O status aparece no menu lateral: **Salvo na nuvem ✓**, **Salvando…** ou **Sem conexão**.
+- Ao voltar para a janela, o site busca o que foi lançado em outro computador.
+- Se dois computadores salvarem ao mesmo tempo, o site avisa e carrega a versão mais nova.
+- No primeiro login de uma conta nova, os dados que já estão no navegador são enviados para a nuvem.
 
-1. **No computador onde você lançou:** aba Resumo → **Baixar backup (JSON)**. Depois coloque o
-   arquivo `backup-vendas.json` na pasta `dados/` do projeto e envie para o GitHub.
-2. **No outro computador:** baixe a versão mais nova do repositório (`git pull`, ou Code → Download ZIP),
-   abra o `index.html`, vá na aba Resumo → **Restaurar backup** e escolha `dados/backup-vendas.json`.
-   Clique em **OK** para *substituir* os dados daquele computador pelos do backup.
+**Configurar (uma vez):**
 
-Lance sempre em um computador por vez. Se você lançar nos dois sem trocar o backup, o que foi
-lançado no computador que receber o backup se perde.
+1. Crie um projeto grátis em [supabase.com](https://supabase.com).
+2. No projeto, abra **SQL Editor → New query**, cole o conteúdo de [`supabase.sql`](supabase.sql) e clique em **Run**.
+3. Em **Project Settings → API Keys** (e **Data API** para a URL), copie a *Project URL* e a chave
+   *publishable* (ou *anon*) para o [`config.js`](config.js). **Nunca** use a chave *secret/service_role*.
+4. Abra o `index.html`, clique em **Criar conta** e confirme pelo e-mail que o Supabase enviar.
+
+Projetos grátis do Supabase são pausados depois de 7 dias sem uso. Para reativar, entre no painel
+e clique em **Restore project**.
+
+### Sem nuvem
+
+Com o `config.js` vazio, os dados ficam só **no navegador** (localStorage) deste computador.
+
+### Backup
+
+Use **Baixar backup (JSON)** na aba Resumo de vez em quando. **Restaurar backup** pode substituir
+os dados atuais pelos do arquivo ou somar os dois.
 
 O lucro é calculado como receita menos (quantidade vendida × custo médio de compra).
 
 ## Arquivos
 
 - `index.html`, `style.css`, `app.js`: o site.
-- `config.js` e `supabase.sql`: preparação para uma futura versão com dados na nuvem (Supabase).
-  O site atual ainda não os usa.
+- `nuvem.js`: login e sincronização com o Supabase.
+- `config.js`: endereço e chave publishable do projeto Supabase.
+- `supabase.sql`: cria a tabela no Supabase (rodar uma vez).

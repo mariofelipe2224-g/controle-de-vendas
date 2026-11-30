@@ -148,3 +148,19 @@ form label.check { flex-direction: row; align-items: center; gap: 6px; font-size
 #tabela-meses tbody tr[data-mes] { cursor: pointer; }
 #tabela-meses tbody tr[data-mes]:hover td { background: #f1f5f9; }
 .acoes { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+/* nuvem / login */
+.nuvem { margin: 18px 8px 0; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.nuvem small { color: var(--muted); overflow-wrap: anywhere; }
+.nuvem #nuvem-status.ok { color: var(--ok); font-weight: 600; }
+.nuvem #nuvem-status.erro { color: var(--danger); font-weight: 600; }
+.nuvem button { align-self: flex-start; padding: 4px 10px; font-size: 13px; }
+@media (max-width: 700px) { .nuvem { margin: 8px 0 0; padding-top: 8px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; } }
+.login { position: fixed; inset: 0; z-index: 50; background: rgba(15, 23, 42, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.login[hidden] { display: none; }
+form.login-box { background: var(--card); border: 0; border-radius: 10px; padding: 22px; width: min(360px, 100%); display: flex; align-items: stretch; flex-direction: column; gap: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.login-box h2 { margin: 0; }
+.login-box p { margin: 0; color: var(--muted); font-size: 14px; }
+.login-box label { font-size: 13px; }
+.login-box button { width: 100%; }
+.login-msg { min-height: 18px; font-size: 13px; color: var(--danger); }
