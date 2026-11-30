@@ -1,0 +1,12 @@
+# Site estático: sem build, publica a pasta raiz.
+[build]
+  publish = "."
+  command = ""
+
+# Não deixa o navegador guardar versões velhas do site depois de uma atualização
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
