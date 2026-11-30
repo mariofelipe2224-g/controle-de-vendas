@@ -5,6 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Controle de Vendas</title>
   <link rel="stylesheet" href="style.css">
+  <script>
+    // se algo der errado, mostra um aviso em vez de deixar a tela em branco
+    (function () {
+      function mostrar(msg) {
+        if (!document.body) return;
+        var b = document.getElementById('erro-geral');
+        if (!b) {
+          b = document.createElement('div'); b.id = 'erro-geral'; b.className = 'erro-geral';
+          document.body.appendChild(b);
+        }
+        b.innerHTML = '<b>Algo deu errado ao carregar.</b> Aperte <b>Ctrl+F5</b> para recarregar. '
+          + 'Se continuar, envie esta mensagem: <code></code> <button type="button" onclick="location.reload()">Recarregar</button>';
+        b.querySelector('code').textContent = String(msg).slice(0, 300);
+      }
+      window.addEventListener('error', function (e) { if (e.message) mostrar(e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')); });
+      window.addEventListener('unhandledrejection', function (e) { mostrar((e.reason && (e.reason.stack || e.reason.message)) || e.reason); });
+    })();
+  </script>
 </head>
 <body>
 
@@ -20,11 +38,13 @@
     <div id="nuvem" class="nuvem" hidden>
       <span id="nuvem-status"></span>
       <small id="nuvem-email"></small>
+      <button type="button" id="nuvem-tentar" data-nuvem-tentar hidden>Tentar de novo</button>
       <button type="button" id="sair" class="cancelar">Sair</button>
     </div>
   </aside>
 
   <main id="app">
+    <div id="aviso-nuvem" class="aviso" role="alert" hidden></div>
     <!-- RESUMO -->
     <section id="resumo" class="tab active">
       <div id="recuperar" class="recuperar" hidden></div>
@@ -186,7 +206,6 @@
   </div>
 
   <script src="config.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
   <script src="nuvem.js"></script>
   <script src="app.js"></script>
 </body>

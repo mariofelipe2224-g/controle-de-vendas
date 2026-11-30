@@ -170,3 +170,12 @@ form.login-box { background: var(--card); border: 0; border-radius: 10px; paddin
 .recuperar h2 { margin: 0 0 6px; font-size: 17px; }
 .recuperar p { margin: 0 0 10px; font-size: 14px; }
 .recuperar .rec-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+/* avisos de conexão / erro */
+.aviso { background: #fef2f2; border: 2px solid var(--danger); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: 14px; line-height: 1.5; }
+.aviso a { color: var(--primary); }
+.aviso-btn { margin-left: 6px; padding: 4px 10px; font-size: 13px; }
+#nuvem-tentar { background: var(--danger); color: #fff; }
+.erro-geral { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 100; background: #7f1d1d; color: #fff; border-radius: 8px; padding: 12px 14px; font-size: 14px; line-height: 1.5; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.erro-geral code { background: rgba(255,255,255,.15); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.erro-geral button { margin-left: 6px; background: #fff; color: #7f1d1d; padding: 4px 10px; }
