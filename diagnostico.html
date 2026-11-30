@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diagnóstico de dados</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { display: block; padding: 20px; max-width: 1100px; margin: 0 auto; }
+    .copia { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin: 14px 0; }
+    .copia h2 { margin: 0 0 4px; font-size: 16px; overflow-wrap: anywhere; }
+    .copia p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+    details summary { cursor: pointer; margin: 6px 0; }
+  </style>
+</head>
+<body>
+  <h1>Diagnóstico: dados guardados neste navegador</h1>
+  <p>Esta página só <b>lê</b> o que o Controle de Vendas guardou neste navegador. Não altera nada.
+    Abra-a do mesmo jeito que você abre o site (pelo arquivo da pasta ou pelo endereço do Netlify),
+    porque cada jeito guarda os dados separadamente.</p>
+  <p id="origem"></p>
+  <button id="baixar" type="button">Baixar tudo (diagnostico-vendas.json)</button>
+  <div id="lista"></div>
+
+  <script>
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const brl = (n) => (+n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const dataBR = (iso) => String(iso || '').split('-').reverse().join('/');
+    const DESCR = (k) => k === 'controle-vendas-v1' ? 'Dados atuais do site neste navegador'
+      : /conflito/.test(k) ? 'Cópia de quando um salvamento foi recusado (outro computador salvou antes)'
+      : /antes-da-nuvem/.test(k) ? 'Cópia de antes de entrar na nuvem'
+      : 'Outra cópia';
+
+    document.querySelector('#origem').textContent = `Aberto em: ${location.protocol === 'file:' ? 'arquivo da pasta (file://)' : location.origin}`;
+
+    const copias = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k.startsWith('controle-vendas')) continue;
+      try { copias[k] = JSON.parse(localStorage.getItem(k)); } catch { copias[k] = null; }
+    }
+
+    const chaves = Object.keys(copias).sort();
+    document.querySelector('#lista').innerHTML = chaves.length ? chaves.map((k) => {
+      const d = copias[k] || {};
+      const nome = (id) => ((d.produtos || []).find((p) => p.id === id) || { nome: '?' }).nome;
+      const vendas = [...(d.vendas || [])].sort((a, b) => String(b.data).localeCompare(a.data));
+      const ultima = vendas[0] ? dataBR(vendas[0].data) : '—';
+      return `<div class="copia"><h2>${esc(k)}${k.endsWith('-recuperado') ? ' (já tratada)' : ''}</h2>
+        <p>${DESCR(k.replace(/-recuperado$/, ''))} · ${(d.produtos || []).length} produto(s) · ${(d.compras || []).length} compra(s) ·
+          <b>${vendas.length} venda(s)</b> · última venda: ${ultima} · ${(d.entregas || []).length} entrega(s)</p>
+        <details><summary>Ver vendas</summary><div class="table-wrap"><table>
+          <thead><tr><th>Data</th><th>Produto</th><th>Qtd</th><th>Preço un.</th><th>Total</th><th>Cliente</th></tr></thead>
+          <tbody>${vendas.map((v) => `<tr><td>${dataBR(v.data)}</td><td>${esc(nome(v.produtoId))}</td><td>${v.qtd}</td>
+            <td>${brl(v.valor)}</td><td>${brl(v.qtd * v.valor)}</td><td>${esc(v.parte)}</td></tr>`).join('') || '<tr><td colspan="6">Nenhuma venda.</td></tr>'}</tbody>
+        </table></div></details></div>`;
+    }).join('') : '<p><b>Nada guardado neste navegador</b> para o Controle de Vendas (neste jeito de abrir o site).</p>';
+
+    document.querySelector('#baixar').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ origem: location.href, copias }, null, 2)], { type: 'application/json' }));
+      a.download = 'diagnostico-vendas.json'; a.click();
+    });
+  </script>
+</body>
+</html>
