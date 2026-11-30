@@ -164,3 +164,9 @@ form.login-box { background: var(--card); border: 0; border-radius: 10px; paddin
 .login-box label { font-size: 13px; }
 .login-box button { width: 100%; }
 .login-msg { min-height: 18px; font-size: 13px; color: var(--danger); }
+
+/* recuperar lançamentos */
+.recuperar { background: #fffbeb; border: 2px solid #f59e0b; border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+.recuperar h2 { margin: 0 0 6px; font-size: 17px; }
+.recuperar p { margin: 0 0 10px; font-size: 14px; }
+.recuperar .rec-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }

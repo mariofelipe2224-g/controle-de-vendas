@@ -31,6 +31,7 @@ window.nuvem = (() => {
     normalizar();
     localStorage.setItem(LOCAL_KEY, JSON.stringify(db));
     render(); prepararCompra();
+    procurarRecuperaveis();
     status('Salvo na nuvem ✓', 'ok');
   }
 
@@ -48,16 +49,24 @@ window.nuvem = (() => {
       const { error: e2 } = await sb.from(TABELA).insert({ dados: db, versao: 1 });
       if (e2) { console.error(e2); return status('Erro ao salvar na nuvem', 'erro'); }
       versao = 1;
+      procurarRecuperaveis();
       status('Salvo na nuvem ✓', 'ok');
       if (db.produtos.length) toast('Os dados deste computador foram enviados para a nuvem.');
       return;
     }
-    // a nuvem manda; guarda uma cópia do que havia aqui, por segurança, se for diferente
-    const local = localStorage.getItem(LOCAL_KEY);
-    if (db.produtos.length && local && local !== JSON.stringify(data.dados)) {
-      localStorage.setItem(LOCAL_KEY + '-antes-da-nuvem', local);
+    // a nuvem manda; se este navegador tem lançamentos que não estão na nuvem, guarda uma cópia
+    // (sem apagar cópias anteriores) e o painel "recuperar" oferece trazê-los de volta
+    if (temForaDaNuvem(db, data.dados || {})) {
+      localStorage.setItem(`${LOCAL_KEY}-antes-da-nuvem-${Date.now()}`, JSON.stringify(db));
     }
     aplicar(data);
+  }
+
+  function temForaDaNuvem(local, nuvem) {
+    return ['produtos', 'compras', 'vendas', 'entregas'].some((t) => {
+      const ids = new Set((nuvem[t] || []).map((x) => x.id));
+      return (local[t] || []).some((x) => !ids.has(x.id));
+    });
   }
 
   // chamado a cada alteração (salvar() do app.js); junta alterações seguidas em um envio só
@@ -84,7 +93,7 @@ window.nuvem = (() => {
     }
     if (!data.length) {
       // outro computador salvou antes: carrega a versão mais nova
-      localStorage.setItem(LOCAL_KEY + '-conflito', JSON.stringify(db));
+      localStorage.setItem(`${LOCAL_KEY}-conflito-${Date.now()}`, JSON.stringify(db));
       alert('Os dados foram alterados em outro computador ao mesmo tempo.\n'
         + 'Vou carregar a versão mais nova. Confira se o seu último lançamento aparece e, se não, lance de novo.');
       return recarregar();

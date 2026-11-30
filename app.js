@@ -27,6 +27,7 @@ async function carregar() {
   render();
   prepararCompra(); // depois do render, para a lista de produtos já estar preenchida
   if (window.nuvem) window.nuvem.iniciar(); // login e dados da nuvem
+  else procurarRecuperaveis();
 }
 
 // completa campos que podem faltar em dados antigos ou vindos de um backup
@@ -75,6 +76,115 @@ async function importarDados(d) {
   }
   salvar(); render();
 }
+
+// ---------- recuperar lançamentos guardados neste navegador que não estão nos dados atuais ----------
+// Cópias de segurança: "-antes-da-nuvem-*" (login trocou os dados daqui pelos da nuvem) e
+// "-conflito-*" (gravação recusada porque outro computador salvou antes).
+const TIPOS_REC = [['vendas', 'Venda'], ['compras', 'Compra'], ['entregas', 'Entrega']];
+let recuperaveis = null;
+
+function copiasLocais() {
+  const r = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(LOCAL_KEY + '-') || k.endsWith('-recuperado')) continue;
+    try { const d = JSON.parse(localStorage.getItem(k)); if (d && d.produtos) r.push([k, d]); } catch { /* ignora */ }
+  }
+  return r;
+}
+
+function procurarRecuperaveis() {
+  const ids = {};
+  for (const [t] of TIPOS_REC) ids[t] = new Set((db[t] || []).map((x) => x.id));
+  const itens = [], vistos = new Set(), prodBackup = {}, chaves = [];
+  for (const [k, d] of copiasLocais()) {
+    chaves.push(k);
+    (d.produtos || []).forEach((p) => { prodBackup[p.id] = prodBackup[p.id] || p; });
+    for (const [t, rotulo] of TIPOS_REC) {
+      for (const x of d[t] || []) {
+        if (!x || !x.id || ids[t].has(x.id) || vistos.has(t + x.id)) continue;
+        vistos.add(t + x.id);
+        itens.push({ t, rotulo, x });
+      }
+    }
+  }
+  recuperaveis = { itens, prodBackup, chaves };
+  if (!itens.length && chaves.length) arquivarCopias(); // nada faltando: só guarda as cópias de lado
+  renderRecuperar();
+}
+
+function renderRecuperar() {
+  const box = $('#recuperar'), r = recuperaveis;
+  if (!r || !r.itens.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const nomeP = (id) => (db.produtos.find((p) => p.id === id) || r.prodBackup[id] || { nome: '(produto removido)' }).nome;
+  const ordem = r.itens.map((it, i) => ({ it, i })).sort((a, b) => b.it.x.data.localeCompare(a.it.x.data));
+  const cont = TIPOS_REC.map(([t, rot]) => [r.itens.filter((i) => i.t === t).length, rot])
+    .filter(([n]) => n).map(([n, rot]) => `<b>${n}</b> ${rot.toLowerCase()}(s)`).join(', ');
+  box.hidden = false;
+  box.innerHTML = `<h2>⚠️ Lançamentos que estão só neste navegador</h2>
+    <p>Encontrei ${cont} guardados neste computador que <b>não estão nos seus dados atuais</b>
+      (por exemplo, de antes de entrar na nuvem). Marque o que quer recuperar.
+      Se algum você apagou de propósito, desmarque.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th><input type="checkbox" id="rec-todos" checked aria-label="Marcar todos"></th><th>Tipo</th><th>Data</th><th>Produto</th>
+        <th>Qtd</th><th>Preço un.</th><th>Total</th><th>Cliente / fornecedor</th><th>Obs</th></tr></thead>
+      <tbody>${ordem.map(({ it, i }) => `<tr><td><input type="checkbox" class="rec-item" data-i="${i}" checked></td>
+        <td>${it.rotulo}</td><td>${dataBR(it.x.data)}</td><td>${esc(nomeP(it.x.produtoId))}</td><td>${it.x.qtd}</td>
+        <td>${brl(+it.x.valor || 0)}</td><td><b>${brl(it.x.qtd * it.x.valor || 0)}</b></td><td>${esc(it.x.parte)}</td><td>${esc(it.x.obs)}</td></tr>`).join('')}</tbody>
+    </table></div>
+    <div class="rec-acoes">
+      <button type="button" id="rec-ok">Recuperar marcados</button>
+      <button type="button" id="rec-descartar" class="cancelar">Não recuperar</button>
+    </div>`;
+}
+
+// guarda as cópias já tratadas com outro nome (não aparecem mais, mas continuam no navegador)
+function arquivarCopias() {
+  for (const k of (recuperaveis || { chaves: [] }).chaves) {
+    const v = localStorage.getItem(k);
+    if (v != null) { localStorage.setItem(k + '-recuperado', v); localStorage.removeItem(k); }
+  }
+  recuperaveis = null;
+  renderRecuperar();
+}
+
+function recuperarSelecionados() {
+  const r = recuperaveis;
+  const sel = [...document.querySelectorAll('.rec-item:checked')].map((c) => r.itens[+c.dataset.i]);
+  if (!sel.length) return alert('Nenhum lançamento marcado.');
+  const mapa = {};
+  // usa o mesmo produto se ele ainda existe (pelo id ou pelo nome); senão recria
+  const produtoPara = (id) => {
+    if (mapa[id]) return mapa[id];
+    if (db.produtos.some((p) => p.id === id)) return (mapa[id] = id);
+    const b = r.prodBackup[id];
+    if (!b) return null;
+    const igual = db.produtos.find((p) => p.nome.trim().toLowerCase() === b.nome.trim().toLowerCase());
+    if (igual) return (mapa[id] = igual.id);
+    db.produtos.push({ id: b.id, nome: b.nome, sku: b.sku || '', preco: b.preco ?? null });
+    return (mapa[id] = b.id);
+  };
+  let n = 0;
+  for (const it of sel) {
+    const pid = produtoPara(it.x.produtoId);
+    if (!pid) continue;
+    db[it.t].push({ ...it.x, produtoId: pid });
+    n++;
+  }
+  db.produtos.sort((x, y) => x.nome.localeCompare(y.nome));
+  normalizar();
+  salvar();
+  arquivarCopias();
+  render();
+  toast(`${n} lançamento(s) recuperado(s).`);
+}
+
+document.addEventListener('click', (e) => {
+  const id = e.target.id;
+  if (id === 'rec-todos') document.querySelectorAll('.rec-item').forEach((c) => { c.checked = e.target.checked; });
+  else if (id === 'rec-ok') recuperarSelecionados();
+  else if (id === 'rec-descartar' && confirm('Não recuperar esses lançamentos? Eles deixam de aparecer aqui.')) arquivarCopias();
+});
 
 // ---------- cálculos ----------
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
