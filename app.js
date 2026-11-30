@@ -376,19 +376,26 @@ function render() {
   // compras/vendas agrupadas por mês, com cabeçalho colorido e subtotal
   const tabelaMov = (nome, sel) => {
     const lista = [...db[nome]].sort((a, b) => b.data.localeCompare(a.data));
-    const compra = nome === 'compras', cols = compra ? 9 : 8;
+    const compra = nome === 'compras', cols = 9;
     const grupos = {};
     lista.forEach((m) => { (grupos[m.data.slice(0, 7)] = grupos[m.data.slice(0, 7)] || []).push(m); });
     let html = '';
     Object.keys(grupos).sort().reverse().forEach((ym) => {
       const g = grupos[ym];
-      html += `<tr class="mes-head"><td colspan="${cols}">${nomeMes(ym)} — ${g.length} lançamento(s) — total ${brl(g.reduce((s, m) => s + m.qtd * m.valor, 0))}</td></tr>`;
+      const lucroMes = compra ? '' : ` — lucro ${brl(g.reduce((s, m) => s + lucroVenda(m), 0))}`;
+      html += `<tr class="mes-head"><td colspan="${cols}">${nomeMes(ym)} — ${g.length} lançamento(s) — total ${brl(g.reduce((s, m) => s + m.qtd * m.valor, 0))}${lucroMes}</td></tr>`;
       html += g.map((m) => `<tr class="${editando[nome] === m.id ? 'editando' : ''}">
         <td>${dataBR(m.data)}</td><td>${esc(nomeProduto(m.produtoId))}</td><td>${m.qtd}</td>
-        <td>${brl(m.valor)}</td><td>${brl(m.qtd * m.valor)}</td>${compra ? `<td>${brl(precoSugerido(m.valor, m.mult))}</td>` : ''}<td>${esc(m.parte)}</td><td>${esc(m.obs)}</td>
+        <td>${brl(m.valor)}</td><td>${brl(m.qtd * m.valor)}</td>${compra ? `<td>${brl(precoSugerido(m.valor, m.mult))}</td>` : celulaLucro(m)}<td>${esc(m.parte)}</td><td>${esc(m.obs)}</td>
         <td><button class="edit" data-edit="${nome}:${m.id}">Editar</button><button class="del" data-del="${nome}:${m.id}">Excluir</button></td></tr>`).join('');
     });
-    $(sel + ' tbody').innerHTML = html || `<tr><td class="empty" colspan="${compra ? 9 : 8}">Nenhum registro.</td></tr>`;
+    $(sel + ' tbody').innerHTML = html || `<tr><td class="empty" colspan="${cols}">Nenhum registro.</td></tr>`;
+  };
+  // lucro de uma venda; passando o mouse mostra o custo usado (PEPS)
+  const celulaLucro = (v) => {
+    const l = lucroVenda(v), pv = peps.venda[v.id];
+    const dica = pv ? `Custo: ${fmtLotes(pv.partes)} = ${brl(pv.custo)}` : '';
+    return `<td class="${l >= 0 ? 'pos' : 'neg'}" title="${dica}"><b>${brl(l)}</b></td>`;
   };
   tabelaMov('compras', '#tabela-compras');
   tabelaMov('vendas', '#tabela-vendas');
