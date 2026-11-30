@@ -8,7 +8,7 @@ Roda direto no navegador: basta abrir o `index.html`. Não precisa de instalaç�
 - **Resumo**: totais de compras, receita, lucro e valor em estoque; gráfico de vendas por mês
   (mensal ou acumulado); ranking de produtos (mais vendidos, mais lucrativos e parados);
   tabela mês a mês; estoque, lucro e margem por produto. Dá para filtrar tudo por mês.
-- **Produtos**: cadastro com nome, SKU e preço de venda; mostra custo médio, lucro por unidade e margem.
+- **Produtos**: cadastro com nome, SKU e preço de venda; mostra custo atual, lucro por unidade e margem.
 - **Compras**: registra as compras e sugere o preço de venda (custo × multiplicador, padrão 1,60).
   Opcionalmente atualiza o preço de venda do produto.
 - **Vendas**: registra as vendas, com o preço já preenchido a partir do preço do produto.
@@ -49,7 +49,10 @@ Com o `config.js` vazio, os dados ficam só **no navegador** (localStorage) dest
 Use **Baixar backup (JSON)** na aba Resumo de vez em quando. **Restaurar backup** pode substituir
 os dados atuais pelos do arquivo ou somar os dois.
 
-O lucro é calculado como receita menos (quantidade vendida × custo médio de compra).
+O lucro é calculado como receita menos o custo **de cada unidade vendida**, sem média: a primeira
+unidade comprada é a primeira vendida (PEPS). Ex.: comprou 2 a R$ 200 e depois 2 a R$ 125; as duas
+primeiras vendas custam R$ 200 cada e as seguintes, R$ 125. O custo de cada venda aparece ao passar
+o mouse no lucro da lista "Vendas do mês".
 
 ## Arquivos
 
